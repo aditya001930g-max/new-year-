@@ -17,7 +17,10 @@
     animation: bgMove 16s ease-in-out infinite alternate;
     will-change: transform;
   }
-  @keyframes bgMove {https://www.instagram.com/reel/DfIK0Elokui/?evlk=MXZ3c2NlOHMxc2cwNw==}
+  @keyframes bgMove {
+    from { transform: scale(1.06) translate(1.6%, 1.2%); }
+    to   { transform: scale(1.18) translate(-1.8%, -2.6%); }
+  }
   .shade {
     position:fixed; inset:0;
     background:linear-gradient(180deg, rgba(4,8,32,.25) 0%, rgba(4,8,32,0) 35%, rgba(4,8,32,0) 55%, rgba(4,8,32,.55) 100%);
@@ -90,6 +93,17 @@
   .note .heart { display:inline-block; animation:beat 1.6s ease-in-out 4.4s infinite; }
   @keyframes beat { 0%,100%{transform:scale(1)} 25%{transform:scale(1.3)} 45%{transform:scale(1.05)} }
 
+  #musicBtn {
+    position:fixed; right:18px; bottom:52px; z-index:5;
+    width:54px; height:54px; border-radius:50%;
+    border:1px solid rgba(255,215,106,.6);
+    background:rgba(8,12,40,.55); color:#ffd76a;
+    font-size:24px; cursor:pointer;
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    box-shadow:0 6px 24px rgba(0,0,0,.5);
+    animation:pulseBtn 2s ease-in-out infinite;
+  }
+  @keyframes pulseBtn { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
   .hint {
     position:fixed; bottom:18px; left:0; right:0; z-index:3;
     text-align:center; font-size:12px; letter-spacing:.18em; text-transform:uppercase;
@@ -109,7 +123,8 @@
     <div class="sparkle-line"></div>
     <p class="note">Not just another person I met this year, but someone I genuinely hope stays around for many more. Happy New Year! <span class="heart">❤️</span></p>
   </div>
-  <div class="hint">Tap anywhere for more fireworks ✨</div>
+  <div class="hint">Tap anywhere for fireworks + music ✨</div>
+  <button id="musicBtn" title="Music on/off">🔇</button>
 
 <script>
   /* Split "Happy New Year" into letters for the staggered entrance */
@@ -232,6 +247,56 @@
     }
     launch(x, Math.max(y, H * 0.06));
   });
+
+  /* ---------------- Music: Auld Lang Syne (WebAudio, no file needed) ----------------
+     Browsers block autoplay with sound, so the song starts on the
+     first tap anywhere (or the music button). Button toggles it.   */
+  let audioCtx = null, musicOn = false, musicTimer = null;
+  const musicBtn = document.getElementById('musicBtn');
+  const NOTE = { G4:392.00, A4:440.00, C5:523.25, D5:587.33, E5:659.25, G5:783.99, A5:880.00 };
+  /* [note, beats] — the classic New Year melody */
+  const MELODY = [
+    ['G4',1],['C5',1.5],['C5',.5],['C5',1],['E5',1],['D5',1.5],['C5',.5],['D5',1],
+    ['E5',1.5],['C5',.5],['C5',1],['E5',1],['G5',2],['A5',1.5],['G5',.5],
+    ['E5',1],['C5',1.5],['D5',.5],['E5',1],['C5',1.5],['A4',.5],['A4',1],['G4',2],[null,2]
+  ];
+  const CHORDS = [[261.63,329.63,392.00],[349.23,440.00,523.25],[261.63,329.63,392.00],[196.00,293.66,392.00]];
+  function playNote(freq, start, dur, vol, type) {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(start); o.stop(start + dur + 0.1);
+  }
+  function playSong() {
+    if (!musicOn) return;
+    const beat = 0.52;
+    let t = audioCtx.currentTime + 0.08;
+    const total = MELODY.reduce((a, n) => a + n[1], 0) * beat;
+    CHORDS.forEach((chord, i) => {
+      chord.forEach(f => playNote(f / 2, t + i * total / 4, total / 4 + 0.4, 0.035, 'sine'));
+    });
+    MELODY.forEach(([n, b]) => {
+      if (n) {
+        playNote(NOTE[n], t, b * beat * 1.15, 0.16, 'triangle');
+        playNote(NOTE[n] * 2, t, b * beat * 0.7, 0.035, 'sine');
+      }
+      t += b * beat;
+    });
+    musicTimer = setTimeout(playSong, total * 1000 + 600);
+  }
+  function setMusic(on) {
+    if (on && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    musicOn = on;
+    musicBtn.textContent = on ? '🔊' : '🔇';
+    clearTimeout(musicTimer);
+    if (on) playSong();
+  }
+  musicBtn.addEventListener('pointerdown', e => { e.stopPropagation(); setMusic(!musicOn); });
+  addEventListener('pointerdown', () => { if (!musicOn && !audioCtx) setMusic(true); }, { once: false });
 </script>
 </body>
 </html>
